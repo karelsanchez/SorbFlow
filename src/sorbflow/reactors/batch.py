@@ -8,7 +8,7 @@ from scipy.sparse import csc_matrix
 
 from .._arrays import FloatArray
 from ..equilibrium import isotherm_from_parameters
-from ..equilibrium.isotherms import trial_loading
+from ..equilibrium.isotherms import regularized_trial_loading
 from ..kinetics.sphere import SphereGrid, diffusion_rhs, film_flux
 from ..schemas import HSDM, BatchConfig, RunManifest
 from ..solvers.integration import integrate
@@ -50,9 +50,12 @@ def simulate_batch(
         config.liquid_volume_m3 * initial[0] + config.adsorbent_mass_kg * initial[1], "initial_mass"
     )
     rate = config.kinetics.rate_s_inv
+    # Freundlich n < 1: chord below atol_concentration_kg_m3, as in the LDF column;
+    # identical to trial_loading for every other isotherm.
+    threshold = settings.atol_concentration_kg_m3
 
     def rhs(_time: float, state: FloatArray) -> FloatArray:
-        source = rate * (trial_loading(model, state[:1])[0] - state[1])
+        source = rate * (regularized_trial_loading(model, state[:1], threshold)[0] - state[1])
         return np.array([-ratio * source, source])
 
     solution = integrate(

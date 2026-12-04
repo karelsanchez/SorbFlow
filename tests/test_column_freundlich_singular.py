@@ -1,4 +1,4 @@
-"""Freundlich exponent < 1 in the LDF column: slope singular at c = 0.
+"""Freundlich exponent < 1 in LDF columns and batch reactors: slope singular at c = 0.
 
 Regression cases are reduced FAST 2.1 benchmark columns (F00559, n = 0.099;
 F00365, n = 0.668) that failed in SorbFlow 0.3.1/0.4.0 with SimulationError
@@ -156,3 +156,48 @@ def test_f00365_breakthrough_is_insensitive_to_regularization_level():
     a = column(f00365(476094.0), options=base).outlet_concentration_kg_m3 / 0.005
     b = column(f00365(476094.0), options=tight).outlet_concentration_kg_m3 / 0.005
     assert np.max(np.abs(a - b)) < 1e-5
+
+
+def batch_case(exponent, dose_kg_m3, c_ref=1e-2):
+    from sorbflow import BatchConfig
+    return BatchConfig(species=Species(name="independent-test-solute"), material="generic",
+                       liquid_volume_m3=1e-3, adsorbent_mass_kg=dose_kg_m3 * 1e-3,
+                       duration_s=2e4, initial_concentration_kg_m3=1e-2, initial_loading_kg_kg=0.0,
+                       equilibrium=Freundlich(q_ref_kg_kg=1e-3, c_ref_kg_m3=c_ref,
+                                              exponent=exponent),
+                       kinetics=LDF(rate_s_inv=1e-1))
+
+
+def closed_form_equilibrium(exponent, dose, c_ref=1e-2, c0=1e-2, q_ref=1e-3):
+    from scipy.optimize import brentq
+
+    def f(log_c):
+        return c0 - np.exp(log_c) - dose * q_ref * np.exp(exponent * (log_c - np.log(c_ref)))
+    c = float(np.exp(brentq(f, -745.0, np.log(c0), xtol=1e-14)))
+    return c, (c0 - c) / dose
+
+
+@pytest.mark.parametrize("c_ref", [1e-2, 1e-5])
+def test_batch_ldf_strongly_favourable_high_dose_reaches_equilibrium(c_ref):
+    # n = 0.099, 1 kg/m3 adsorbent: exact c_eq ~ 1e-22 kg/m3, far below atol. 0.4.0 raised
+    # "Required step size is less than spacing between numbers" within 0.2 s.
+    from sorbflow.simulate import batch
+    options = SolverOptions()
+    result = batch(batch_case(0.099, 1000.0, c_ref), options=options)
+    c_eq, q_eq = closed_form_equilibrium(0.099, 1000.0, c_ref)
+    d = result.diagnostics
+    assert abs(result.concentration_kg_m3[-1, 0] - c_eq) <= options.atol_concentration_kg_m3
+    assert_allclose(result.loading_kg_kg[-1, 0], q_eq, rtol=1e-6)
+    assert d.min_concentration_kg_m3 >= -10 * options.atol_concentration_kg_m3
+    assert d.min_loading_kg_kg >= 0 and d.max_scaled_mass_residual < 1e-6
+
+
+@pytest.mark.parametrize("exponent", [0.099, 0.5, 0.668])
+def test_batch_ldf_equilibrium_above_threshold_matches_closed_form(exponent):
+    from sorbflow.simulate import batch
+    result = batch(batch_case(exponent, 10.0))
+    c_eq, q_eq = closed_form_equilibrium(exponent, 10.0)
+    assert c_eq > 1e-6
+    assert_allclose(result.concentration_kg_m3[-1, 0], c_eq, rtol=1e-5)
+    assert_allclose(result.loading_kg_kg[-1, 0], 1e-3 * (c_eq / 1e-2) ** exponent, rtol=1e-5)
+    assert result.diagnostics.max_scaled_mass_residual < 1e-6

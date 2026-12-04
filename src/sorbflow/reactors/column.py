@@ -11,7 +11,7 @@ from scipy.sparse import csc_matrix
 
 from .._arrays import FloatArray
 from ..equilibrium import isotherm_from_parameters
-from ..equilibrium.isotherms import regularized_trial_loading, singular_at_zero, trial_loading
+from ..equilibrium.isotherms import regularized_trial_loading
 from ..schemas import LDF, Freundlich, Langmuir, Linear, SimulationConfig
 from ..solvers.integration import integrate, integrate_streaming
 from ..solvers.options import SolverOptions, sample_times
@@ -282,7 +282,6 @@ def simulate_column(
     # Freundlich n < 1: chord through the origin below the absolute concentration
     # tolerance (see regularized_trial_loading); every other isotherm is unchanged.
     threshold = settings.atol_concentration_kg_m3
-    singular = singular_at_zero(model)
     initial = np.concatenate(
         (
             np.full(cells, op.initial_concentration_kg_m3),
@@ -298,9 +297,7 @@ def simulate_column(
 
     def rhs(_time: float, state: FloatArray) -> FloatArray:
         c, q = state[:cells], state[cells : 2 * cells]
-        loading = (regularized_trial_loading(model, c, threshold) if singular
-                   else trial_loading(model, c))
-        source = rate * (loading - q)
+        source = rate * (regularized_trial_loading(model, c, threshold) - q)
         flux = transport.face_flux(c)
         dc = -np.diff(flux) / (epsilon * dz) - (rho_b / epsilon) * source
         # Mass rates use the same face fluxes as the cell updates (Q*c_face = area*F).

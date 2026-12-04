@@ -53,7 +53,7 @@ de masa es exacta (el mismo término aparece en ambas fases) y el Jacobiano anal
 la derivada de este residuo. En la teoría de patrón constante el efecto sobre el efluente
 es del orden de $(c_\ell/c_{ref})^{1-\alpha}$; en columnas del banco FAST, cambiar
 $c_\ell/c_{ref}$ de $10^{-8}$ a $10^{-12}$ modifica max|ΔX| en menos de 1e-10. Para otras
-isotermas, o $\alpha\ge 1$, no hay cambio. El reactor batch y HSDM no la usan.
+isotermas, o $\alpha\ge 1$, no hay cambio. El reactor batch LDF usa la misma regularización; HSDM no la usa.
 
 ![Isotermas lineal, Langmuir y Freundlich](assets/figures/isotherms.png)
 
