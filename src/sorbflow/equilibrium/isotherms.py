@@ -159,3 +159,42 @@ def _loading_kernel(model: Isotherm, concentration: FloatArray) -> FloatArray:
 def _trial_loading_unchecked(model: Isotherm, concentration: FloatArray) -> FloatArray:
     """Odd extension of :func:`_loading_kernel`; same values as ``trial_loading``."""
     return np.asarray(np.sign(concentration) * _loading_kernel(model, np.abs(concentration)))
+
+
+def singular_at_zero(model: Isotherm) -> bool:
+    """True for a Freundlich isotherm with exponent < 1 (dq*/dc unbounded at c=0)."""
+    return isinstance(model, FreundlichIsotherm) and model.parameters.exponent < 1
+
+
+def regularized_trial_loading(model: Isotherm, concentration: FloatArray,
+                              threshold_kg_m3: float) -> FloatArray:
+    """``trial_loading`` with the chord through the origin below ``threshold_kg_m3``.
+
+    Only for an isotherm that is ``singular_at_zero``: for |c| < threshold the loading
+    is q*(threshold) * c / threshold (odd, linear, slope q*(threshold)/threshold); for
+    |c| >= threshold it is identical to ``trial_loading``. The model change is confined
+    to concentrations below the threshold (the solver's absolute concentration
+    tolerance in the LDF column) and to loadings below q*(threshold). It removes the
+    unbounded slope at c = 0, which otherwise makes Newton iterations on trial states
+    diverge or oscillate in sign and amplifies sub-tolerance concentration errors into
+    loading errors. Other isotherms are returned unchanged by ``trial_loading``.
+    """
+    if not singular_at_zero(model):
+        return trial_loading(model, concentration)
+    magnitude = np.abs(concentration)
+    small = magnitude < threshold_kg_m3
+    exact = model.loading(np.maximum(magnitude, threshold_kg_m3))
+    chord = model.loading(threshold_kg_m3) / threshold_kg_m3
+    return np.asarray(np.sign(concentration) * np.where(small, chord * magnitude, exact))
+
+
+def regularized_trial_slope(model: Isotherm, concentration: FloatArray,
+                            threshold_kg_m3: float) -> FloatArray:
+    """Exact derivative of ``regularized_trial_loading`` (one-sided at |c| = threshold)."""
+    magnitude = np.abs(concentration)
+    if not singular_at_zero(model):
+        return np.asarray(model.derivative(magnitude))
+    small = magnitude < threshold_kg_m3
+    exact = model.derivative(np.maximum(magnitude, threshold_kg_m3))
+    chord = model.loading(threshold_kg_m3) / threshold_kg_m3
+    return np.asarray(np.where(small, chord, exact))

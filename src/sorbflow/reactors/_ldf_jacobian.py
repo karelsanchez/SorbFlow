@@ -9,7 +9,8 @@ from scipy.sparse import csc_matrix
 
 from .._arrays import FloatArray
 from ..equilibrium import isotherm_from_parameters
-from ..schemas import LDF, Langmuir, Linear, SimulationConfig
+from ..equilibrium.isotherms import regularized_trial_slope
+from ..schemas import LDF, Freundlich, Langmuir, Linear, SimulationConfig
 from ..units import finite_scalar
 
 
@@ -26,21 +27,25 @@ class LDFColumnJacobian:
 
     State order is c[0:N], q[0:N], inlet mass, outlet mass. For the odd extension
     used by trial_loading, its slope is q_star_prime(abs(c)), also at zero for
-    the supported Langmuir and Linear models. Freundlich is intentionally absent.
+    Langmuir, Linear and Freundlich with exponent >= 1. For Freundlich with exponent
+    < 1 the residual uses regularized_trial_loading and this is its exact slope
+    (the chord q*(threshold)/threshold below ``regularization_kg_m3``).
     """
 
     def __init__(self, config: SimulationConfig, cells: int,
-                 transport: AxialFluxDerivative | None = None) -> None:
+                 transport: AxialFluxDerivative | None = None,
+                 regularization_kg_m3: float = 1e-10) -> None:
         if (not isinstance(config, SimulationConfig)
                 or not isinstance(config.kinetics, LDF)
-                or not isinstance(config.equilibrium, (Langmuir, Linear))):
-            raise ValueError("Analytic Jacobian supports LDF with Langmuir or Linear only")
+                or not isinstance(config.equilibrium, (Langmuir, Linear, Freundlich))):
+            raise ValueError("Analytic Jacobian supports LDF with Langmuir, Linear or Freundlich")
         if type(cells) is not int or cells < 2:
             raise ValueError("cells must be an integer >=2")
         bed, operation = config.bed, config.operation
         self.cells = cells
         self.rate = config.kinetics.rate_s_inv
         self.model = isotherm_from_parameters(config.equilibrium)
+        self.threshold = regularization_kg_m3
         self.rho_over_epsilon = bed.bulk_density_kg_m3 / bed.porosity
         dz = bed.length_m / cells
         area = finite_scalar(bed.volume_m3 / bed.length_m, "cross-sectional area")
@@ -90,7 +95,7 @@ class LDFColumnJacobian:
         n = self.cells
         c = state[:n]
         values = self.flux_model.face_derivatives(c)[self.slot_face]
-        slope = self.model.derivative(np.abs(c))
+        slope = regularized_trial_slope(self.model, c, self.threshold)
         data = np.concatenate((self.scale[0]*values, self.scale[1]*values[self.interior],
                                self.scale[2]*values[self.outlet],
                                -self.rho_over_epsilon*self.rate*slope, self.cq,
@@ -102,7 +107,7 @@ class LDFColumnJacobian:
     def __call__(self, _time: float, state: FloatArray) -> csc_matrix:
         if self.flux_model is not None:
             return self._general(state)
-        slope = self.model.derivative(np.abs(state[:self.cells]))
+        slope = regularized_trial_slope(self.model, state[:self.cells], self.threshold)
         diag = self.transport - self.rho_over_epsilon*self.rate*slope
         data = np.concatenate((self.sub, diag, self.sup, self.cq,
                                self.rate*slope, self.qq, self.mass))

@@ -11,8 +11,8 @@ from scipy.sparse import csc_matrix
 
 from .._arrays import FloatArray
 from ..equilibrium import isotherm_from_parameters
-from ..equilibrium.isotherms import trial_loading
-from ..schemas import LDF, Langmuir, Linear, SimulationConfig
+from ..equilibrium.isotherms import regularized_trial_loading, singular_at_zero, trial_loading
+from ..schemas import LDF, Freundlich, Langmuir, Linear, SimulationConfig
 from ..solvers.integration import integrate, integrate_streaming
 from ..solvers.options import SolverOptions, sample_times
 from ..solvers.results import SimulationResult, StreamingPhysics, check_physics, result_metadata
@@ -255,9 +255,9 @@ def simulate_column(
         raise ValueError("options must be SolverOptions")
     if settings.jacobian == "analytic" and (
         not isinstance(config.kinetics, LDF)
-        or not isinstance(config.equilibrium, (Langmuir, Linear))
+        or not isinstance(config.equilibrium, (Langmuir, Linear, Freundlich))
     ):
-        raise ValueError("Analytic Jacobian supports only LDF with Langmuir or Linear")
+        raise ValueError("Analytic Jacobian supports only LDF with Langmuir, Linear or Freundlich")
     if settings.history == "streaming" and not isinstance(config.kinetics, LDF):
         raise ValueError("Streaming history supports LDF columns only")
     if not isinstance(config.kinetics, LDF):
@@ -279,6 +279,10 @@ def simulate_column(
     rate = config.kinetics.rate_s_inv
     transport = AxialTransport.from_config(config, cells, settings.axial_scheme)
     upwind = settings.axial_scheme == "upwind1"
+    # Freundlich n < 1: chord through the origin below the absolute concentration
+    # tolerance (see regularized_trial_loading); every other isotherm is unchanged.
+    threshold = settings.atol_concentration_kg_m3
+    singular = singular_at_zero(model)
     initial = np.concatenate(
         (
             np.full(cells, op.initial_concentration_kg_m3),
@@ -294,7 +298,9 @@ def simulate_column(
 
     def rhs(_time: float, state: FloatArray) -> FloatArray:
         c, q = state[:cells], state[cells : 2 * cells]
-        source = rate * (trial_loading(model, c) - q)
+        loading = (regularized_trial_loading(model, c, threshold) if singular
+                   else trial_loading(model, c))
+        source = rate * (loading - q)
         flux = transport.face_flux(c)
         dc = -np.diff(flux) / (epsilon * dz) - (rho_b / epsilon) * source
         # Mass rates use the same face fluxes as the cell updates (Q*c_face = area*F).
@@ -311,7 +317,8 @@ def simulate_column(
             np.full(2, settings.atol_mass_kg),
         )
     )
-    jac = (LDFColumnJacobian(config, cells, transport=None if upwind else transport)
+    jac = (LDFColumnJacobian(config, cells, transport=None if upwind else transport,
+                             regularization_kg_m3=threshold)
            if settings.jacobian == "analytic" else None)
     pattern = _jacobian_pattern(cells, settings.axial_scheme)
 

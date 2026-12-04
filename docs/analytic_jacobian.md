@@ -1,6 +1,6 @@
 # Jacobiano analítico opcional
 
-La columna LDF con isoterma Langmuir o lineal admite:
+La columna LDF con isoterma Langmuir, lineal o Freundlich admite:
 
 ```python
 from sorbflow.solvers import SolverOptions
@@ -15,8 +15,10 @@ de derivadas al integrador; no cambia el orden espacial del transporte.
 
 Se admite BDF y Radau. La extensión impar usada para estados internos de prueba
 tiene pendiente q*'(abs(c)) para los modelos soportados, incluyendo c=0.
-Freundlich, HSDM y batch rechazan explícitamente esta opción; no hay fallback
-silencioso. Las diferencias finitas mantienen su soporte previo.
+Con Freundlich de exponente < 1 el Jacobiano es la derivada exacta del residuo
+regularizado (cuerda por el origen bajo `atol_concentration_kg_m3`; ver
+[Modelos](models.md)). HSDM y batch rechazan explícitamente esta opción; no hay
+fallback silencioso. Las diferencias finitas mantienen su soporte previo.
 
 La selección se serializa en las opciones y participa de la huella numérica.
 Al añadir este campo pueden cambiar las huellas respecto a versiones anteriores,
