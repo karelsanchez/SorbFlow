@@ -62,11 +62,20 @@ invariante de escala, reacciona con toda su fuerza a variaciones de `c` del
 orden de `atol` (ruido de integración en el pie del frente), cambia de rama
 entre iteraciones de Newton y BDF falla repetidamente (hallazgo F1: caso TCE de
 la EPA, HSDM + Freundlich 1/n = 0.43, 50x10 celdas: 4109 Jacobianos y 9271
-pasos; con el umbral 99 Jacobianos y 1040 pasos, 25 veces menos CPU, curvas
-iguales a 3e-7·C0). Es el mismo convenio que la regularización de Freundlich
+pasos; con el umbral 99 Jacobianos y 1040 pasos, 25 veces menos CPU; 400x40: de
+1938 s a 40 s; curvas iguales a ≤1.1e-7·C0 en TCE y ≤6e-7·C0 en los 15 casos
+sintéticos, sin cambio de coste en estos). Es el mismo convenio que la regularización de Freundlich
 con exponente < 1 por debajo de `atol_c`. `AxialTransport` sin argumento usa
 `δ = 0` (van Albada exacto, bit a bit); `effluent_concentration` lee `δ` de
 `options_json`. `upwind1` no se ve afectado.
+
+El umbral no elimina el rechazo por concentración negativa observado con 12800 celdas, flujo
+pistón, `atol_c = 1e-10` y Jacobiano analítico (−3.3e-9 kg/m³ tras el cambio, −1.4e-8 antes;
+con diferencias finitas pasa). El Jacobiano analítico coincide con diferencias centrales de un
+`rhs` independiente a 12800 celdas hasta el nivel de redondeo: es un subimpulso de BDF (escala
+con `atol_c`), no una inconsistencia. Con `atol_c = 1e-12` la misma malla pasaba antes del
+umbral (−3.5e-19) y ahora se rechaza con −3.1e-11 kg/m³ (31·atol): la guardia sigue pudiendo
+dispararse con tvd en mallas de ≥12800 celdas en flujo pistón, en cualquier variante.
 
 Celdas fantasma:
 
