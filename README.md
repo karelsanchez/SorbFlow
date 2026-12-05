@@ -5,6 +5,7 @@
 [![PyPI](https://img.shields.io/pypi/v/sorbflow.svg)](https://pypi.org/project/sorbflow/)
 [![Python](https://img.shields.io/pypi/pyversions/sorbflow.svg)](https://pypi.org/project/sorbflow/)
 [![Licencia](https://img.shields.io/badge/licencia-Apache--2.0-blue.svg)](https://www.apache.org/licenses/LICENSE-2.0)
+[![DOI](https://zenodo.org/badge/github/1466013371.svg)](https://doi.org/10.5281/zenodo.24870822)
 
 **SorbFlow** es una herramienta en Python para **modelar, simular, calibrar y diseñar
 procesos de adsorción en fase acuosa**, en reactores batch y en columnas de lecho fijo.
