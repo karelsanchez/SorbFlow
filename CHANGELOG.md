@@ -1,6 +1,6 @@
 # Registro de cambios
 
-## 0.4.0 — 2026-11-27
+## 0.4.0 — 2026-12-05
 
 **Rendimiento y exactitud**
 
@@ -39,6 +39,18 @@
 - Las opciones nuevas forman parte de `numerical_sha256`: las huellas numéricas cambian
   respecto a 0.3.x aunque los resultados con las opciones por defecto no cambien.
 - Incluye la corrección de 0.3.1 (HSDM con Freundlich de exponente < 1).
+
+**Correcciones de robustez**
+
+- LDF (columna y batch) con Freundlich de exponente n < 1: por debajo de la tolerancia
+  absoluta `atol_c` la isoterma se sustituye por su cuerda desde el origen, lo que acota el
+  Jacobiano sin cambiar la solución por encima de `atol_c`. Resuelve las 194 columnas FAST
+  con n = 0,099–0,668 que no terminaban; Jacobiano analítico también para Freundlich.
+- Esquema TVD: el limitador se desactiva gradualmente por debajo de `atol_c`. En el caso TCE
+  de la EPA (HSDM + TVD) el tiempo de cálculo baja de 50–1.900 s a 2–40 s, con cambios en
+  C/C0 menores que 1,1e-7.
+- Control de negatividad coherente con el control de error del integrador: se rechazan
+  concentraciones por debajo de −max(10, √n)·atol_c.
 
 ## 0.3.1 — 2026-11-22
 
