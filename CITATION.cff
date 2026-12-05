@@ -3,6 +3,7 @@ message: "Si usa SorbFlow en un trabajo publicado, cítelo con estos metadatos."
 title: "SorbFlow: modelación configurable de adsorción en fase acuosa"
 type: software
 version: 0.4.0
+doi: 10.5281/zenodo.24870822
 date-released: 2026-12-05
 license: Apache-2.0
 repository-code: "https://github.com/karelsanchez/SorbFlow"
