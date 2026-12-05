@@ -43,7 +43,9 @@ limitador van Albada, `s(a,b) = ab(a+b)/(a²+b²)` si `ab>0` y `0` en otro caso:
 ds/da = b²(b² + 2ab − a²)/(a²+b²)²,   ds/db = a²(a² + 2ab − b²)/(a²+b²)²
 ```
 
-evaluadas tras escalar por `max(|a|,|b|)` para evitar subdesbordamiento. En el
+evaluadas tras escalar por `max(|a|,|b|)` para evitar subdesbordamiento. Con
+el umbral `δ = atol_c` (`s = s₀·w`, `w = ab/(ab+δ²)`, ver `axial_schemes.md`) se
+usa `ds/da = w·ds₀/da + s₀·δ²b/(ab+δ²)²` y la expresión simétrica en `b`. En el
 conjunto de conmutación `ab=0` (extremos locales) el limitador no es
 diferenciable; allí se usa la rama de pendiente nula, que es una dirección de
 Newton válida (BDF/Radau solo necesitan un Jacobiano aproximado). También se

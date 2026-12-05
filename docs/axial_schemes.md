@@ -43,8 +43,30 @@ s(a, b) = ab(a+b)/(a²+b²)   si ab > 0;   0 en otro caso
 ```
 
 Cumple `0 ≤ s/a ≤ (1+√2)/2` y `0 ≤ s/b ≤ (1+√2)/2`, de modo que el esquema
-semidiscreto es LED (no crea extremos locales) y preserva la positividad. Es
-diferenciable salvo en `ab = 0`.
+semidiscreto es LED (no crea extremos locales) y preserva la positividad.
+
+**Umbral absoluto del limitador.** Las columnas (LDF y HSDM) multiplican la
+pendiente por `w = ab/(ab + δ²)` con `δ = atol_concentration_kg_m3`:
+
+```
+s(a, b) = ab(a+b)/(a²+b²) · ab/(ab + δ²)   si ab > 0;   0 en otro caso
+```
+
+Como `0 ≤ w < 1`, las cotas anteriores (y por tanto LED, TVD y positividad) se
+mantienen; la conservación no cambia (forma de flujo). Para diferencias
+resueltas (`|ab| ≫ δ²`) la pendiente cambia en un factor relativo `δ²/ab`
+(segundo orden intacto); en cualquier caso el valor de cara se desplaza como
+máximo `(1+√2)/8·δ < 0.31·δ`, por debajo de la tolerancia absoluta del
+integrador. Además `s` es C¹ en `ab = 0`. Sin este umbral el limitador, que es
+invariante de escala, reacciona con toda su fuerza a variaciones de `c` del
+orden de `atol` (ruido de integración en el pie del frente), cambia de rama
+entre iteraciones de Newton y BDF falla repetidamente (hallazgo F1: caso TCE de
+la EPA, HSDM + Freundlich 1/n = 0.43, 50x10 celdas: 4109 Jacobianos y 9271
+pasos; con el umbral 99 Jacobianos y 1040 pasos, 25 veces menos CPU, curvas
+iguales a 3e-7·C0). Es el mismo convenio que la regularización de Freundlich
+con exponente < 1 por debajo de `atol_c`. `AxialTransport` sin argumento usa
+`δ = 0` (van Albada exacto, bit a bit); `effluent_concentration` lee `δ` de
+`options_json`. `upwind1` no se ve afectado.
 
 Celdas fantasma:
 
@@ -79,6 +101,12 @@ la extrapolación de segundo orden a `z = L`.
   frente a 0.88 s; 800 celdas: 8.1 s frente a 10.1 s), con resultados iguales.
 - HSDM: las columnas HSDM usan los mismos flujos de cara (`AxialTransport`); con `"tvd"`
   las masas acumuladas de entrada y salida usan esos flujos y la conservación es exacta.
+  El patrón de dispersión declarado (`hsdm._pattern`) cubre los segundos vecinos de
+  MUSCL, la fila de masa de salida (`c[N-2]`, `c[N-1]`) y el acoplamiento
+  película–capa externa; las pruebas lo comparan con Jacobianos densos por diferencias
+  centrales. El coste de F1 no venía del patrón ni de la falta de Jacobiano analítico
+  (en un caso LDF análogo el Jacobiano analítico no cambia el número de Jacobianos),
+  sino de la conmutación del limitador por debajo de `atol`; ver el umbral arriba.
 
 ## Verificación: Klinkenberg/Thomas LDF, isoterma lineal, flujo pistón
 

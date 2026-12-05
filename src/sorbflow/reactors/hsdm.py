@@ -14,7 +14,7 @@ from ..solvers.integration import integrate
 from ..solvers.options import SolverOptions, sample_times
 from ..solvers.results import SimulationResult, check_physics, result_metadata
 from ..units import finite_scalar
-from .column import AxialTransport
+from .column import AxialTransport, limiter_floor
 
 
 def _pattern(axial: int, radial: int, scheme: str = "upwind1") -> csc_matrix:
@@ -73,7 +73,8 @@ def simulate_hsdm_column(
     eps, rho = bed.porosity, bed.particle_density_kg_m3
     specific_area = 3 * (1 - eps) / grid.radius_m
     model = isotherm_from_parameters(config.equilibrium)
-    transport = AxialTransport.from_config(config, n, settings.axial_scheme)
+    transport = AxialTransport.from_config(config, n, settings.axial_scheme,
+                                           limiter_floor(settings))
     upwind = settings.axial_scheme == "upwind1"
     initial = np.concatenate(
         (
