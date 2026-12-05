@@ -69,13 +69,11 @@ con exponente < 1 por debajo de `atol_c`. `AxialTransport` sin argumento usa
 `δ = 0` (van Albada exacto, bit a bit); `effluent_concentration` lee `δ` de
 `options_json`. `upwind1` no se ve afectado.
 
-El umbral no elimina el rechazo por concentración negativa observado con 12800 celdas, flujo
-pistón, `atol_c = 1e-10` y Jacobiano analítico (−3.3e-9 kg/m³ tras el cambio, −1.4e-8 antes;
-con diferencias finitas pasa). El Jacobiano analítico coincide con diferencias centrales de un
-`rhs` independiente a 12800 celdas hasta el nivel de redondeo: es un subimpulso de BDF (escala
-con `atol_c`), no una inconsistencia. Con `atol_c = 1e-12` la misma malla pasaba antes del
-umbral (−3.5e-19) y ahora se rechaza con −3.1e-11 kg/m³ (31·atol): la guardia sigue pudiendo
-dispararse con tvd en mallas de ≥12800 celdas en flujo pistón, en cualquier variante.
+El umbral no cambia el subimpulso de BDF observado con 12800 celdas en flujo pistón
+(−3.3e-9 kg/m³ = 33·atol con `atol_c = 1e-10`; −3.1e-11 = 31·atol con `atol_c = 1e-12`). El
+Jacobiano analítico coincide con diferencias centrales de un `rhs` independiente a 12800 celdas
+hasta el nivel de redondeo: no es una inconsistencia. Estos valores están dentro del control de
+error del propio integrador, y la guardia ahora lo tiene en cuenta (ver "Positividad" abajo).
 
 Celdas fantasma:
 
@@ -161,8 +159,16 @@ alcanzar la misma precisión exige ~50 veces más celdas.
 
 ## Positividad en mallas finas con flujo pistón
 
-Guardia física: una concentración menor que `−10·atol_c` en cualquier estado
-aceptado provoca `SimulationError`. Resultados con 3200 celdas, `D_ax = 0`,
+Guardia física: una concentración (o carga) menor que `−max(10, √n)·atol` en
+cualquier estado aceptado o muestreado provoca `SimulationError`, con `n` el número
+de estados del sistema. BDF y Radau aceptan un paso si la norma RMS del error local,
+escalado por `atol + rtol·|y|`, es ≤ 1; por tanto una sola componente de un sistema de
+`n` estados puede llevar un error local de hasta `√n·atol` donde el valor exacto es ~0.
+Un subimpulso dentro de esa cota es aceptado por el propio control de error. Se
+informa sin recortar en `diagnostics.min_concentration_kg_m3` / `min_loading_kg_kg` y
+no se rechaza. Para `n ≤ 100` se conserva el `10·atol` histórico. Columna LDF con
+12800 celdas: `n = 25602`, umbral `160·atol`. Las trayectorias no cambian: solo
+pasan ejecuciones que antes se rechazaban. Resultados con 3200 celdas, `D_ax = 0`,
 caso Klinkenberg con `c_in = 0.01 kg/m³` (mínimo de `c` en estados aceptados):
 
 | esquema | variante | min c (kg/m³) | / atol | pasos | CPU s |
