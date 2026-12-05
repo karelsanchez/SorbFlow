@@ -41,6 +41,20 @@ La forma normalizada de Freundlich evita constantes con unidades fraccionarias:
 $K_F = q_{ref}/c_{ref}^{\alpha}$. Las derivadas $dq^*/dc$ se calculan de forma
 analítica; con $\alpha<1$ la pendiente en $c=0$ es infinita y el programa lo informa.
 
+**Columna LDF con Freundlich $\alpha<1$.** La pendiente no acotada en $c=0$ hace que
+las iteraciones de Newton sobre estados de prueba diverjan ($\alpha<0{,}5$, factor
+$1-1/\alpha$) u oscilen de signo, y que errores de concentración por debajo de la
+tolerancia absoluta se amplifiquen en la carga ($q^*(10^{-10}\,\mathrm{kg\,m^{-3}})$ es
+el 16 % de $q_{ref}$ con $\alpha=0{,}1$ y $c_{ref}=10^{-2}\,\mathrm{kg\,m^{-3}}$). Por
+ello la fuerza impulsora LDF de la columna usa, solo para $|c|<c_\ell$ con
+$c_\ell$ = `atol_concentration_kg_m3`, la cuerda por el origen
+$q^*(c)=q^*(c_\ell)\,c/c_\ell$; para $|c|\ge c_\ell$ la isoterma es exacta. La conservación
+de masa es exacta (el mismo término aparece en ambas fases) y el Jacobiano analítico es
+la derivada de este residuo. En la teoría de patrón constante el efecto sobre el efluente
+es del orden de $(c_\ell/c_{ref})^{1-\alpha}$; en columnas del banco FAST, cambiar
+$c_\ell/c_{ref}$ de $10^{-8}$ a $10^{-12}$ modifica max|ΔX| en menos de 1e-10. Para otras
+isotermas, o $\alpha\ge 1$, no hay cambio. El reactor batch LDF usa la misma regularización; HSDM no la usa.
+
 ![Isotermas lineal, Langmuir y Freundlich](assets/figures/isotherms.png)
 
 ## Cinética

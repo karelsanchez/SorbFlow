@@ -25,7 +25,9 @@ suma uno y nombres distintos, sin ley de mezcla implícita.
 `loading(c)` devuelve kg/kg y `derivative(c)` devuelve m³/kg conservando la forma
 del array de entrada. c se expresa en kg/m³, no puede ser negativo, NaN o infinito.
 Langmuir, Freundlich normalizado y lineal implementan el protocolo. Freundlich con
-exponente<1 informa derivada singular en c=0; no la regulariza.
+exponente<1 informa derivada singular en c=0; no la regulariza. La columna y el batch LDF usan
+`regularized_trial_loading` (cuerda por el origen bajo `atol_concentration_kg_m3`) solo
+en su ecuación de transferencia; ver docs/models.md.
 Temperatura fija: parámetros deben corresponder a la temperatura del ensayo.
 
 ## Simulación

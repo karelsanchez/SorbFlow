@@ -124,6 +124,19 @@ class SimulationResult:
         return json.dumps(data, sort_keys=True, allow_nan=False, separators=(",", ":"))
 
 
+def negativity_threshold(atol: float, n_states: int) -> float:
+    """Most negative accepted value of a nonnegative state: -max(10, sqrt(n_states)) * atol.
+
+    scipy's BDF/Radau accept a step when the RMS norm of the local error scaled by
+    atol + rtol*|y| is <= 1, so one component of an n-state system may carry a local
+    error of up to sqrt(n) * atol where the exact value is ~0. Undershoot within that
+    bound is inside the integrator's own error control and is reported (diagnostics
+    min values), never clipped; anything beyond it is rejected. Small systems keep the
+    historical 10 * atol.
+    """
+    return -max(10.0, float(np.sqrt(n_states))) * atol
+
+
 def check_physics(
     concentration: FloatArray,
     loading: FloatArray,
@@ -138,9 +151,10 @@ def check_physics(
     residual = inventory - initial_mass - inlet + outlet
     scale = np.maximum(np.maximum(initial_mass, inlet), options.mass_reference_kg)
     min_c, min_q = float(np.min(concentration)), float(np.min(loading))
-    if min_c < -10 * options.atol_concentration_kg_m3:
+    n_states = int(integrated.samples.shape[0])
+    if min_c < negativity_threshold(options.atol_concentration_kg_m3, n_states):
         raise SimulationError(f"Negative liquid concentration: {min_c} kg/m^3")
-    if min_q < -10 * options.atol_loading_kg_kg:
+    if min_q < negativity_threshold(options.atol_loading_kg_kg, n_states):
         raise SimulationError(f"Negative solid loading: {min_q} kg/kg")
     if (
         not np.all(np.isfinite(inventory))
@@ -267,10 +281,11 @@ class StreamingPhysics:
         o = self.options
         if self.nonfinite is not None:
             raise PhysicsViolation("Nonfinite integration state", self.nonfinite)
-        if self.min_c < -10*o.atol_concentration_kg_m3:
+        n_states = self.buffer.shape[0]
+        if self.min_c < negativity_threshold(o.atol_concentration_kg_m3, n_states):
             raise PhysicsViolation(f"Negative liquid concentration: {self.min_c} kg/m^3",
                                    self.locations.get("concentration"))
-        if self.min_q < -10*o.atol_loading_kg_kg:
+        if self.min_q < negativity_threshold(o.atol_loading_kg_kg, n_states):
             raise PhysicsViolation(f"Negative solid loading: {self.min_q} kg/kg",
                                    self.locations.get("loading"))
         if self.inventory_nonfinite or self.mass_violation is not None:

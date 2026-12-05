@@ -125,8 +125,8 @@ def test_invalid_jacobian_mode_rejected(bad):
 def test_unsupported_models_do_not_silently_fall_back():
     config = problem(Freundlich(q_ref_kg_kg=.001, c_ref_kg_m3=.01, exponent=.8))
     options = SolverOptions(jacobian="analytic", axial_cells=4, radial_cells=3)
-    with pytest.raises(ValueError):
-        column(config, options=options)
+    # Freundlich LDF columns are supported since the n < 1 regularization (0.4.x).
+    assert column(config, options=options).diagnostics.njev >= 1
     hsdm = replace(problem(), kinetics=HSDM(surface_diffusivity_m2_s=1e-12,
                                             film_coefficient_m_s=1e-5))
     with pytest.raises(ValueError):
